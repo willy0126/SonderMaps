@@ -1,0 +1,30 @@
+name: Supabase DB health check
+
+on:
+  schedule:
+    # 09:17, 17:17, 01:17 KST
+    - cron: '17 0,8,16 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read at most one story ID via Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?Missing Supabase URL}" "${SUPABASE_KEY:?Missing Supabase key}"
+          # Empty results are valid under RLS. Never log row data.
+          curl --silent --show-error --fail --retry 2 --retry-all-errors \
+            --connect-timeout 5 --max-time 20 \
+            --header "apikey: $SUPABASE_KEY" \
+            "${SUPABASE_URL%/}/rest/v1/stories?select=id&limit=1" |
+            jq -e 'type == "array"' > /dev/null
+          echo "Supabase stories query succeeded."
